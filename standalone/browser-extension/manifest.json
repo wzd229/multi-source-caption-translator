@@ -1,0 +1,38 @@
+{
+  "manifest_version": 3,
+  "name": "多源字幕助手 · 网页收音",
+  "description": "同步已打开的网页并独立收音，字幕由本机桌面软件生成。沿用现有会员登录，不读取 Cookie。",
+  "version": "0.5.2",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "tabCapture",
+    "offscreen",
+    "storage",
+    "activeTab",
+    "alarms"
+  ],
+  "host_permissions": [
+    "http://127.0.0.1:18766/*"
+  ],
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "网页独立收音"
+  },
+  "background": {
+    "service_worker": "background.js"
+  },
+  "optional_permissions": [
+    "tabs",
+    "scripting"
+  ],
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
+  "options_ui": {
+    "page": "popup.html",
+    "open_in_tab": true
+  }
+}

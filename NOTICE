@@ -1,0 +1,14 @@
+多源字幕助手 / Multi Source Caption Translator
+
+Based on LiveCaptions-Translator by SakiRinn and other contributors.
+Original project: https://github.com/SakiRinn/LiveCaptions-Translator
+Copyright 2024 SakiRinn and other contributors.
+Original Apache License, Version 2.0, is preserved in LICENSE and upstream/LICENSE.
+
+The upstream/ directory is an unmodified source snapshot identified in upstream/SOURCE.json.
+The standalone/ directory is the separately developed multi-source application and browser extension.
+Changes include independent audio sources and ASR/translation queues, local recognition,
+source identity reuse, caption windows, history management and public-release setup.
+
+No private runtime state, API credentials, model cache or user caption history is part of this source distribution.
+Third-party binaries and model weights remain subject to their own licenses.

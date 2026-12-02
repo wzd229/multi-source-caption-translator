@@ -1,0 +1,37 @@
+# Build products and local environments
+**/bin/
+**/obj/
+**/__pycache__/
+*.pyc
+.vs/
+.idea/
+artifacts/
+runtime/
+.venv/
+venv/
+/models/
+.cache/
+
+# Local state, secrets, source audio and caption history
+**/data/
+**/.recycle/
+local-runtime.json
+ui-state.json
+project-links.json
+translation.json
+task-configs.json
+source-index.json
+history-storage.json
+token
+.env
+.env.*
+*.key
+*.pem
+*.pfx
+*.p12
+*.jsonl
+*.log
+*.tmp
+*.user
+*.suo
+*.pdb

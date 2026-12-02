@@ -1,0 +1,4 @@
+多源字幕助手网页收音扩展
+Desktop companion derived from SakiRinn/LiveCaptions-Translator.
+Original project: https://github.com/SakiRinn/LiveCaptions-Translator
+Original Apache-2.0 license is preserved in LICENSE.

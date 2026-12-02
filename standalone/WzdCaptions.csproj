@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType><TargetFramework>net8.0-windows</TargetFramework><UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings><Nullable>enable</Nullable><AssemblyName>WzdCaptions</AssemblyName>
+    <Title>多源字幕助手</Title><Version>0.6.0</Version><ApplicationManifest>app.manifest</ApplicationManifest>
+  <ApplicationIcon>assets/mea-sakuna.ico</ApplicationIcon></PropertyGroup>
+<ItemGroup><Content Include="assets/mea-sakuna.png" CopyToOutputDirectory="PreserveNewest" /></ItemGroup><ItemGroup><PackageReference Include="NAudio" Version="2.2.1" /></ItemGroup></Project>
