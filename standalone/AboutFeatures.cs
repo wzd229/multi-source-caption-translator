@@ -8,7 +8,7 @@ namespace WzdCaptions;
 
 public sealed class ProjectLinks {
     public string Repository{get;set;}="";
-    public string Downloads=>Repository.Length==0?"":Repository+"/releases/latest";
+    public string Downloads=>Repository.Length==0?"":Repository+"/releases";
     public string Issues=>Repository.Length==0?"":Repository+"/issues";
     public static string Normalize(string value){
         if(string.IsNullOrWhiteSpace(value))return "";
