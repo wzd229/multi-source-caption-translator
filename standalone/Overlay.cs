@@ -28,6 +28,8 @@ public sealed class CaptionStyle {
     public bool VisibleFor(bool original)=>original?ShowOriginal:ShowTranslation;
 }
 public sealed class UiState {
+    public bool AutoTerms {get;set;}
+    public bool OnlineTerms {get;set;}
     public CaptionStyle GroupStyle {get;set;}=new();
     public bool CompactPanel {get;set;}=true;public double PanelOriginalSize {get;set;}=14;public double PanelTranslationSize {get;set;}=17;public int PanelPreviewLines {get;set;}=2;
     public Dictionary<string,CaptionStyle> Styles {get;set;}=new();public Dictionary<string,string> Modes {get;set;}=new();

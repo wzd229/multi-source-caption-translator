@@ -1,0 +1,177 @@
+<UserControl x:Class="WzdCaptions.TimelineWorkspace" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" FontFamily="Microsoft YaHei UI" FontSize="13"
+ Background="#121C2B" Foreground="#E8F0FA" UseLayoutRounding="True" AllowDrop="True">
+ <UserControl.Resources>
+  <Style x:Key="Tool" TargetType="Button">
+   <Setter Property="Background" Value="#223349"/><Setter Property="Foreground" Value="#E6EFF9"/>
+   <Setter Property="BorderBrush" Value="#395069"/><Setter Property="BorderThickness" Value="1"/>
+   <Setter Property="Margin" Value="0,0,7,0"/><Setter Property="Height" Value="34"/><Setter Property="Padding" Value="12,0"/>
+   <Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Border x:Name="Chrome" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" CornerRadius="6" BorderThickness="{TemplateBinding BorderThickness}" BorderBrush="{TemplateBinding BorderBrush}">
+      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+     </Border>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="#86D7F4"/></Trigger>
+      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Chrome" Property="BorderBrush" Value="#86D7F4"/></Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="Chrome" Property="Opacity" Value=".75"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Chrome" Property="Opacity" Value=".48"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value></Setter>
+  </Style>
+  <Style x:Key="Link" BasedOn="{StaticResource Tool}" TargetType="Button">
+   <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="Foreground" Value="#A7CBE8"/><Setter Property="Height" Value="28"/><Setter Property="Padding" Value="6,0"/><Setter Property="Margin" Value="0"/>
+  </Style>
+  <Style x:Key="Tab" BasedOn="{StaticResource Link}" TargetType="Button">
+   <Setter Property="BorderThickness" Value="0,0,0,2"/><Setter Property="Height" Value="38"/>
+   <Setter Property="Padding" Value="8,0"/><Setter Property="Margin" Value="0,0,3,0"/>
+  </Style>
+  <Style x:Key="Info" TargetType="TextBox">
+   <Setter Property="IsReadOnly" Value="True"/><Setter Property="IsUndoEnabled" Value="False"/>
+   <Setter Property="TextWrapping" Value="Wrap"/><Setter Property="Foreground" Value="#E2EAF5"/>
+   <Setter Property="Background" Value="Transparent"/><Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="Padding" Value="0"/><Setter Property="Margin" Value="0,1,12,3"/>
+  </Style>
+  <Style x:Key="TagLabel" TargetType="TextBlock"><Setter Property="Foreground" Value="#8FAEC9"/><Setter Property="Margin" Value="0,1,8,3"/></Style>
+  <Style TargetType="DataGridColumnHeader">
+   <Setter Property="Foreground" Value="#ABC1D8"/><Setter Property="Background" Value="#223349"/>
+   <Setter Property="FontSize" Value="12"/><Setter Property="FontWeight" Value="SemiBold"/>
+   <Setter Property="Padding" Value="9,0"/><Setter Property="BorderThickness" Value="0"/>
+   <Setter Property="SeparatorVisibility" Value="Collapsed"/>
+  </Style>
+  <Style TargetType="DataGridRow">
+   <Setter Property="MinHeight" Value="36"/><Setter Property="Foreground" Value="#DFE8F5"/>
+   <Style.Triggers>
+    <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#213953"/></Trigger>
+    <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#244760"/></Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style TargetType="DataGridCell">
+   <Setter Property="Foreground" Value="#DAE6F3"/><Setter Property="Background" Value="Transparent"/>
+   <Setter Property="BorderBrush" Value="Transparent"/><Setter Property="BorderThickness" Value="1"/>
+   <Style.Triggers>
+    <Trigger Property="IsSelected" Value="True"><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#244760"/></Trigger>
+    <Trigger Property="IsKeyboardFocusWithin" Value="True"><Setter Property="BorderBrush" Value="#62B7DA"/></Trigger>
+   </Style.Triggers>
+  </Style>
+  <Style x:Key="Body" TargetType="TextBlock">
+   <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="Margin" Value="8,4"/>
+   <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+   <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}"/>
+  </Style>
+  <Style x:Key="ClockCell" TargetType="TextBlock" BasedOn="{StaticResource Body}">
+   <Setter Property="FontFamily" Value="Consolas"/><Setter Property="Foreground" Value="#BBD8F0"/><Setter Property="FontSize" Value="13"/>
+  </Style>
+  <Style x:Key="Editor" TargetType="TextBox">
+   <Setter Property="Background" Value="#102133"/><Setter Property="Foreground" Value="White"/><Setter Property="CaretBrush" Value="White"/>
+   <Setter Property="VerticalContentAlignment" Value="Center"/><Setter Property="Padding" Value="5,1"/>
+  </Style>
+  <Style x:Key="Block" TargetType="Border"><Setter Property="Background" Value="#19283B"/><Setter Property="BorderBrush" Value="#31445A"/><Setter Property="BorderThickness" Value="1"/><Setter Property="CornerRadius" Value="7"/></Style>
+ </UserControl.Resources>
+ <Grid>
+  <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+  <DockPanel x:Name="Toolbar" LastChildFill="False">
+   <Button x:Name="OpenFile" Style="{StaticResource Tool}" Background="#77D7D0" BorderBrush="#77D7D0" FontWeight="SemiBold" ToolTip="打开本地录像或 CSV 草稿">
+    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8E5;" Margin="0,1,7,0" Foreground="#0A2836"/><TextBlock Text="打开文件" Foreground="#0A2836"/></StackPanel>
+   </Button>
+   <Button x:Name="Settings" Style="{StaticResource Tool}" ToolTip="主播、识别模式、本地模型和联网核对">
+    <StackPanel Orientation="Horizontal"><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE713;" Margin="0,2,6,0"/><TextBlock Text="设置"/></StackPanel>
+   </Button>
+   <Button x:Name="StopJob" Style="{StaticResource Tool}" Content="停止" Visibility="Collapsed" Background="#703641"/>
+   <Button x:Name="More" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="更多  ▾" Margin="0" ToolTip="重新识别、核对资料、新增和导出 CSV"/>
+   <Button x:Name="Export" DockPanel.Dock="Right" Style="{StaticResource Tool}" BorderBrush="#5DABA9" Background="#1C444D" Content="导出 TXT"/>
+   <Button x:Name="CopyToWeb" DockPanel.Dock="Right" Style="{StaticResource Tool}" Content="复制已审" ToolTip="复制已审行，在时间轴网页用扩展粘贴"/>
+   <Button x:Name="Visit" DockPanel.Dock="Right" Style="{StaticResource Tool}" ToolTip="用默认浏览器打开时间轴网页，不传送表格">
+    <StackPanel Orientation="Horizontal"><TextBlock Text="时间轴网页"/><TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE8A7;" Margin="7,2,0,0"/></StackPanel>
+   </Button>
+  </DockPanel>
+  <DockPanel Grid.Row="1" Margin="0,6,0,1">
+   <Button x:Name="Log" Content="运行记录" DockPanel.Dock="Right" Style="{StaticResource Link}" Visibility="Collapsed"/>
+   <TextBlock x:Name="Progress" DockPanel.Dock="Right" Foreground="#78D9C3" VerticalAlignment="Center" Margin="10,0,5,0"/>
+   <TextBlock x:Name="Message" Height="27" Padding="1,5" FontSize="12" Foreground="#9FB6CE" TextTrimming="CharacterEllipsis" ToolTip="{Binding Text,RelativeSource={RelativeSource Self}}"/>
+  </DockPanel>
+  <DockPanel Grid.Row="2" LastChildFill="False" Margin="0,0,0,7">
+   <StackPanel x:Name="Tabs" Orientation="Horizontal" VerticalAlignment="Center"/>
+   <Grid DockPanel.Dock="Right" VerticalAlignment="Center">
+    <TextBox x:Name="Search" Width="157" Height="32" Padding="28,4,8,4" VerticalContentAlignment="Center" ToolTip="搜索全部曲名、歌手、备注或时间"/>
+    <TextBlock FontFamily="Segoe MDL2 Assets" Text="&#xE721;" Foreground="#9BB7D2" Margin="9,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False"/>
+    <TextBlock x:Name="Hint" Text="搜索全部" Foreground="#9BB7D2" VerticalAlignment="Center" Margin="29,0,0,0" IsHitTestVisible="False"/>
+   </Grid>
+   <Button x:Name="Filter" DockPanel.Dock="Right" Style="{StaticResource Tool}" Height="32" Padding="9,0" Content="审核筛选  ▾"/>
+  </DockPanel>
+  <Border Grid.Row="3" Style="{StaticResource Block}" Padding="1">
+   <Grid>
+    <DataGrid x:Name="Songs" HeadersVisibility="Column" ColumnHeaderHeight="34" BorderThickness="0" Background="#152337" RowBackground="#17263A"
+     AlternatingRowBackground="#192B40" AutoGenerateColumns="False" CanUserAddRows="False" CanUserDeleteRows="False" CanUserSortColumns="False"
+     CanUserReorderColumns="False" CanUserResizeRows="False" SelectionMode="Single" HorizontalGridLinesBrush="#273B51" GridLinesVisibility="Horizontal">
+     <DataGrid.Columns>
+      <DataGridCheckBoxColumn Header="已审" Width="49" Binding="{Binding Use,UpdateSourceTrigger=PropertyChanged}">
+       <DataGridCheckBoxColumn.ElementStyle>
+        <Style TargetType="CheckBox">
+         <Setter Property="VerticalAlignment" Value="Center"/><Setter Property="HorizontalAlignment" Value="Center"/>
+         <Setter Property="IsHitTestVisible" Value="False"/><Setter Property="Focusable" Value="False"/>
+         <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="CheckBox">
+          <Border x:Name="Box" Width="15" Height="15" CornerRadius="3" Background="#132238" BorderBrush="#6B8AA9" BorderThickness="1">
+           <Path x:Name="Tick" Visibility="Collapsed" Stroke="#0C272D" StrokeThickness="1.6" Data="M 2,6 L 5,9 L 11,3"/>
+          </Border>
+          <ControlTemplate.Triggers><Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="#70DDC0"/><Setter TargetName="Tick" Property="Visibility" Value="Visible"/></Trigger></ControlTemplate.Triggers>
+         </ControlTemplate></Setter.Value></Setter>
+        </Style>
+       </DataGridCheckBoxColumn.ElementStyle>
+      </DataGridCheckBoxColumn>
+      <DataGridTextColumn Header="开始" Binding="{Binding Start}" Width="78" ElementStyle="{StaticResource ClockCell}" EditingElementStyle="{StaticResource Editor}"/>
+      <DataGridTextColumn Header="结束" Binding="{Binding End}" Width="78" ElementStyle="{StaticResource ClockCell}" EditingElementStyle="{StaticResource Editor}"/>
+      <DataGridTextColumn Header="日文歌名" Width="1.4*" MinWidth="118" Binding="{Binding Original}" ElementStyle="{StaticResource Body}" EditingElementStyle="{StaticResource Editor}"/>
+      <DataGridTextColumn Header="中文歌名" Width="*" MinWidth="87" Binding="{Binding Translated}" ElementStyle="{StaticResource Body}" EditingElementStyle="{StaticResource Editor}"/>
+      <DataGridTextColumn Header="原唱" Width="*" MinWidth="85" Binding="{Binding Singer}" ElementStyle="{StaticResource Body}" EditingElementStyle="{StaticResource Editor}"/>
+      <DataGridTextColumn Header="类型" Width="86" Binding="{Binding Kind}" ElementStyle="{StaticResource Body}" EditingElementStyle="{StaticResource Editor}"/>
+      <DataGridTextColumn Header="开唱约" Width="78" Binding="{Binding Vocal}" ElementStyle="{StaticResource ClockCell}" EditingElementStyle="{StaticResource Editor}"/>
+      <DataGridTextColumn Header="剪辑提示与其他时间点" Width="2.2*" MinWidth="230" Binding="{Binding Advice}" Visibility="Collapsed" IsReadOnly="True">
+       <DataGridTextColumn.ElementStyle><Style TargetType="TextBlock" BasedOn="{StaticResource Body}"><Setter Property="TextWrapping" Value="Wrap"/></Style></DataGridTextColumn.ElementStyle>
+      </DataGridTextColumn>
+      <DataGridTemplateColumn Header="核对结果" Width="110" IsReadOnly="True">
+       <DataGridTemplateColumn.CellTemplate>
+        <DataTemplate><StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="8,0" ToolTip="{Binding Status}">
+         <Ellipse Width="6" Height="6" Fill="{Binding BadgeColor}" Margin="0,0,6,0"/>
+         <TextBlock FontSize="12" Foreground="{Binding BadgeColor}" Text="{Binding Badge}"/>
+        </StackPanel></DataTemplate>
+       </DataGridTemplateColumn.CellTemplate>
+      </DataGridTemplateColumn>
+     </DataGrid.Columns>
+    </DataGrid>
+    <StackPanel x:Name="Empty" Margin="0,28,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
+     <TextBlock FontSize="26" FontFamily="Segoe MDL2 Assets" Text="&#xE8D6;" HorizontalAlignment="Center" Foreground="#75CCC6"/>
+     <TextBlock x:Name="EmptyTitle" Margin="0,10,0,4" FontWeight="SemiBold" HorizontalAlignment="Center" FontSize="15"/>
+     <TextBlock x:Name="EmptyNote" HorizontalAlignment="Center" Foreground="#93ADC6"/>
+    </StackPanel>
+   </Grid>
+  </Border>
+  <Border x:Name="Inspector" Grid.Row="4" Style="{StaticResource Block}" Padding="12,6,8,6" Margin="0,9,0,0" Visibility="Collapsed">
+   <DockPanel>
+    <DockPanel DockPanel.Dock="Top">
+     <Button x:Name="Fold" Style="{StaticResource Link}" DockPanel.Dock="Right" Content="收起"/>
+     <Button x:Name="Edit" Style="{StaticResource Link}" DockPanel.Dock="Right" Content="编辑详情"/>
+     <Button x:Name="SourceLink" Style="{StaticResource Link}" DockPanel.Dock="Right" Content="复制资料链接"/>
+     <Button x:Name="Adopt" Style="{StaticResource Link}" DockPanel.Dock="Right" Content="采用建议"/>
+     <TextBlock Text="核对依据" Foreground="#81DBCF" VerticalAlignment="Center" FontWeight="SemiBold"/>
+     <TextBlock x:Name="Selected" Margin="14,0,5,0" VerticalAlignment="Center" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+    </DockPanel>
+    <ScrollViewer x:Name="Evidence" Margin="0,6,0,2" MaxHeight="142" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+     <Grid>
+      <Grid.ColumnDefinitions><ColumnDefinition Width="68"/><ColumnDefinition/><ColumnDefinition Width="68"/><ColumnDefinition/></Grid.ColumnDefinitions>
+      <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+      <TextBlock Style="{StaticResource TagLabel}" Text="原识别"/><TextBox x:Name="Raw" Grid.Column="1" Style="{StaticResource Info}"/>
+      <TextBlock Grid.Column="2" Style="{StaticResource TagLabel}" Text="模型读图"/><TextBox x:Name="Vision" Grid.Column="3" Style="{StaticResource Info}"/>
+      <TextBlock Grid.Row="1" Style="{StaticResource TagLabel}" Text="本地曲库"/><TextBox x:Name="Local" Grid.Row="1" Grid.Column="1" Style="{StaticResource Info}"/>
+      <TextBlock Grid.Row="1" Grid.Column="2" Style="{StaticResource TagLabel}" Text="联网资料"/><TextBox x:Name="Online" Grid.Row="1" Grid.Column="3" Style="{StaticResource Info}"/>
+      <TextBlock Grid.Row="2" Style="{StaticResource TagLabel}" Text="纠错建议"/><TextBox x:Name="Advice" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="3" Foreground="#FACD8C" Style="{StaticResource Info}"/>
+      <TextBlock Grid.Row="3" Style="{StaticResource TagLabel}" Text="剪辑备注"/><TextBox x:Name="Notes" Grid.Row="3" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource Info}"/>
+      <TextBlock Grid.Row="4" Style="{StaticResource TagLabel}" Text="出处"/><TextBox x:Name="Origin" Grid.Row="4" Grid.Column="1" Grid.ColumnSpan="3" Style="{StaticResource Info}"/>
+     </Grid>
+    </ScrollViewer>
+   </DockPanel>
+  </Border>
+ </Grid>
+</UserControl>

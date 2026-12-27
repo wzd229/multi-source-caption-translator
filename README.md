@@ -1,12 +1,18 @@
-# 多源字幕助手
+# 多源字幕时间轴助手
 
 **多音源实时字幕翻译软件。** 为不同网页、Windows 软件、系统声音和麦克风分别生成字幕与译文，支持独立悬浮窗和可组合的总字幕窗。
 
 本项目基于 [SakiRinn/LiveCaptions-Translator](https://github.com/SakiRinn/LiveCaptions-Translator) 二次开发。原项目源码保存在 `upstream/`，多音源主程序和网页扩展位于 `standalone/`；原 Apache-2.0 许可证和版权声明保留。
 
-当前为 **v0.6.0 公开测试版**。多网页收音、英日语本地 GPU 识别、免费翻译、历史和字幕界面已在开发者环境使用并做过后台回归检查；其他电脑、网站、游戏和付费翻译账号需要各自验证。逐项状态见 [功能与验证范围](docs/FEATURES.md)。
+当前为 **v0.7.0 公开测试版**。多网页收音、英日语本地 GPU 识别、免费翻译、历史和字幕界面已在开发者环境使用并做过后台回归检查；其他电脑、网站、游戏和付费翻译账号需要各自验证。逐项状态见 [功能与验证范围](docs/FEATURES.md)。
 
 [下载安装](../../releases) · [使用说明](docs/USAGE.md) · [构建源码](docs/BUILD.md) · [隐私说明](docs/privacy-policy.md) · [问题反馈](../../issues)
+
+## 歌回时间轴
+
+[时间轴使用与模型配置](docs/TIMELINE.md) · [下载 v0.7.0](https://github.com/wzd229/multi-source-caption-translator/releases/tag/v0.7.0)
+
+导入录像或 CSV，分栏查看正式歌单、额外片段和剪辑提示。支持逐行人工审核、可选本地模型、曲名联网核对、自定义 TXT 和网站填表。网页收音扩展与时间轴填表扩展独立安装。模型与个人曲库不随包提供。
 
 ## 主要功能
 
@@ -19,7 +25,7 @@
 
 ## 安装与首次运行
 
-1. 从 [Releases](../../releases) 下载 Windows x64 发布包，完整解压后运行“多源字幕助手”。不要只复制其中一个 EXE。
+1. 从 [Releases](../../releases) 下载 Windows x64 发布包，完整解压后运行“多源字幕时间轴助手”。不要只复制其中一个 EXE。
 2. 首次设置选择已有的 faster-whisper / CTranslate2 模型文件夹，或按设置界面的明确操作下载模型。**发布包不含语音模型权重**，不会在后台重复下载已有模型。
 3. 公开包提供 CPU 识别路径；需要 NVIDIA GPU 时，按 [运行环境说明](docs/BUILD.md#gpu-识别) 配置兼容的 CUDA / cuDNN 库目录。GPU 依赖不包含在发布包中。
 4. 按需安装 Microsoft Visual C++ x64 运行库；若缺少运行库，遵循软件的检查提示。

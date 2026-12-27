@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "多源字幕时间轴助手 · 时间轴填表",
+  "version": "1.0.0",
+  "permissions": [
+    "activeTab",
+    "scripting"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  }
+}

@@ -14,6 +14,14 @@ def main():
             shutil.copy2(path,out/path.name);copied.append(path.name)
     for folder in ['assets','browser-extension','samples']:
         if (source/folder).exists():shutil.copytree(source/folder,out/folder,ignore=shutil.ignore_patterns('__pycache__','*.log','data','ui-state.json'))
+    for script in (source/'Timeline'/'程序').glob('*.py'):
+        dst=out/'Timeline'/'程序'/script.name
+        dst.parent.mkdir(parents=True,exist_ok=True)
+        shutil.copy2(script,dst)
+    for item in (source/'timeline-extension').glob('*'):
+        if item.suffix in ('.js','.html','.json'):
+            (out/'timeline-extension').mkdir(exist_ok=True)
+            shutil.copy2(item,out/'timeline-extension'/item.name)
     (out/'service').mkdir()
     for path in (source/'service').glob('*.py'):shutil.copy2(path,out/'service'/path.name)
     (out/'release-tools').mkdir()

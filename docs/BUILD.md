@@ -2,7 +2,7 @@
 
 ## 目录
 
-- `standalone/`：多源字幕助手主程序、Python 服务、网页收音扩展及合成测试样本。
+- `standalone/`：多源字幕时间轴助手主程序、Python 服务、网页收音扩展及合成测试样本。
 - `upstream/`：原 LiveCaptions-Translator 的固定上游快照，版权、原说明及许可证保留。
 - `docs/`：使用、功能边界、隐私与许可说明。
 - `tools/build-source.ps1`：通用源码构建脚本。

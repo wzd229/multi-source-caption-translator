@@ -7,6 +7,20 @@ public static class Program {
     [STAThread] public static void Main(string[] args) {
         int exitCode=0;
         try {
+            if(args.Length==3 && args[0]=="--timeline-check"){
+                var testApp=new Application();
+                var window=new MainWindow();
+                window.CheckTimeline(args[1],args[2]);return;
+            }
+            if(args.Length==1 && args[0]=="--term-regression"){
+                if(new UiState().OnlineTerms || TermSearch.Valid("http://bad.example") || TermSearch.Valid("a\nb"))throw new Exception("privacy");
+                var output=new List<string>();
+                foreach(var term in new[]{"初音ミク","宝鐘マリン","草"}){
+                    var report=TermSearch.Find(term,"ja",CancellationToken.None).GetAwaiter().GetResult();
+                    output.Add(term+" failed="+report.Failed+" "+string.Join(" | ",report.Hits.Select(x=>x.Source+" "+x.Name)));
+                }
+                File.WriteAllLines(Path.Combine(AppContext.BaseDirectory,"term-test.txt"),output);return;}
+            if(args.Length>0 && args[0]=="--translation-warning-regression"){TranslationWarningRegressionTest.Run();return;}
             if(args.Length>0 && args[0]=="--color-menu-regression"){ColorMenuRegressionTest.Run(args.Length>1?args[1]:null);return;}
             if(args.Length>0 && args[0]=="--fixed-system-regression"){FixedSystemAudioRegressionTest.Run(args.Length>1?args[1]:null);return;}
             if(args.Length>0 && args[0]=="--release-self-check"){ReleaseSetupRegressionTest.Run();return;}
@@ -35,7 +49,7 @@ public static class Program {
                 if(source.Error!=null)throw new Exception(source.Error);return;
             }
             using var single=new Mutex(true,"Local\\WzdCaptionsDesktop",out var first);
-            if(!first){var window=FindWindow(null,"多源字幕助手");if(window!=IntPtr.Zero){ShowWindow(window,9);SetForegroundWindow(window);}return;}
+            if(!first){var window=FindWindow(null,"多源字幕时间轴助手");if(window==IntPtr.Zero)window=FindWindow(null,"多源字幕助手");if(window!=IntPtr.Zero){ShowWindow(window,9);SetForegroundWindow(window);}return;}
             var app=new Application { ShutdownMode=ShutdownMode.OnMainWindowClose };
             app.DispatcherUnhandledException+=(_,e)=>{File.WriteAllText(Path.Combine(AppContext.BaseDirectory,"error.log"),e.Exception.ToString());};
             app.Run(new MainWindow());

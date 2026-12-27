@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
-  "name": "多源字幕助手 · 网页收音",
+  "name": "多源字幕时间轴助手 · 网页收音",
   "description": "同步已打开的网页并独立收音，字幕由本机桌面软件生成。沿用现有会员登录，不读取 Cookie。",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "minimum_chrome_version": "116",
   "permissions": [
     "tabCapture",

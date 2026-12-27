@@ -5,6 +5,7 @@ MyMemory /get and LibreTranslate /translate. No credentials bundled or paid call
 import hashlib,time,uuid,html,urllib.parse
 
 CATALOG=[
+ {'id':'hymt_local','name':'本地翻译 · Hy-MT3 / Qwen','note':'在「歌回时间轴 → 设置 → 实时字幕翻译」中选择本地模型，默认 Hy-MT3。切换后下一句生效。','endpoint':'http://127.0.0.1:18767/v1/chat/completions','llm':True,'key':True},
  {'id':'google','name':'Google（免 Key）','note':'免费网页接口，可能限流；只发送识别文本。','endpoint':''},
  {'id':'mymemory','name':'MyMemory（免 Key，限额）','note':'有使用限额，需要已识别的源语言；适合作为备用。','endpoint':'https://api.mymemory.translated.net/get'},
  {'id':'deepl_free','name':'DeepL API Free','note':'需要 DeepL API Free 的 Key；额度由服务商决定。','endpoint':'https://api-free.deepl.com/v2/translate','key':True},

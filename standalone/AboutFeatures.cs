@@ -23,7 +23,7 @@ public sealed class ProjectLinks {
 }
 public sealed partial class MainWindow {
     UIElement AboutPage(){
-        var panel=Page("多源字幕助手","分别识别和翻译网页、软件及设备音源，在独立浮窗或总浮窗中查看字幕。");
+        var panel=Page("多源字幕时间轴助手","本地识别歌回时间轴，审核并导出歌单。支持网页、软件及设备音源的实时字幕与翻译。");
         var path=Path.Combine(root,"project-links.json");var links=ProjectLinks.Load(path);
         var linkStatus=new TextBlock{Foreground=Brushes.LightSlateGray,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,12)};
         panel.Children.Add(linkStatus);var buttons=new WrapPanel();
@@ -45,7 +45,7 @@ public static class AboutRegressionTest {
         if(ProjectLinks.Normalize("https://github.com/example/captions.git")!="https://github.com/example/captions")throw new Exception("GitHub URL normalization failed");
         foreach(var invalid in new[]{"https://github.com.evil.test/user/repo","http://github.com/user/repo","https://github.com/user/repo/tree/main"}){try{ProjectLinks.Normalize(invalid);throw new Exception("Invalid URL accepted");}catch(ArgumentException){}}
         var empty=new ProjectLinks();if(empty.Downloads.Length!=0||empty.Issues.Length!=0)throw new Exception("Unpublished project produced fake links");
-        var app=new Application();var main=new MainWindow();var labels=Walk((DependencyObject)main.Content).OfType<TextBlock>().Select(x=>x.Text).ToArray();if(labels.Any(x=>x.Contains("Mea & Sakuna")))throw new Exception("Brand subtitle still present");if(!labels.Contains("多源字幕助手"))throw new Exception("Application brand is incorrect");main.Close();
+        var app=new Application();var main=new MainWindow();var labels=Walk((DependencyObject)main.Content).OfType<TextBlock>().Select(x=>x.Text).ToArray();if(labels.Any(x=>x.Contains("Mea & Sakuna")))throw new Exception("Brand subtitle still present");if(!labels.Contains("多源字幕时间轴助手"))throw new Exception("Application brand is incorrect");main.Close();
         Console.WriteLine("PASS brand text removed, GitHub/Release/Issues entry validation, and no fabricated unpublished project links. No visible window opened.");
     }
     static IEnumerable<DependencyObject> Walk(DependencyObject parent){for(var i=0;i<VisualTreeHelper.GetChildrenCount(parent);i++){var child=VisualTreeHelper.GetChild(parent,i);yield return child;foreach(var item in Walk(child))yield return item;}}

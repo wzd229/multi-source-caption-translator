@@ -6,17 +6,17 @@
 #endif
 [Setup]
 AppId={{A6E294DD-372D-4F1D-969B-ED546C6C68AB}
-AppName=多源字幕助手
-AppVersion=0.6.0
+AppName=多源字幕时间轴助手
+AppVersion=0.7.0
 AppPublisher=wzd229
 DefaultDirName={localappdata}\Programs\MultiSourceCaptionTranslator
-DefaultGroupName=多源字幕助手
+DefaultGroupName=多源字幕时间轴助手
 PrivilegesRequired=lowest
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.22000
 OutputDir={#OutputPath}
-OutputBaseFilename=MultiSourceCaptionTranslator-0.6.0-Setup-x64
+OutputBaseFilename=MultiSourceCaptionTranslator-0.7.0-Setup-x64
 Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
@@ -33,7 +33,7 @@ Name: desktopicon; Description: "创建桌面快捷方式"; Flags: unchecked
 [Files]
 Source: "{#BundleDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 [Icons]
-Name: "{group}\多源字幕助手"; Filename: "{app}\WzdCaptions.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\mea-sakuna.ico"
-Name: "{userdesktop}\多源字幕助手"; Filename: "{app}\WzdCaptions.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\mea-sakuna.ico"; Tasks: desktopicon
+Name: "{group}\多源字幕时间轴助手"; Filename: "{app}\WzdCaptions.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\mea-sakuna.ico"
+Name: "{userdesktop}\多源字幕时间轴助手"; Filename: "{app}\WzdCaptions.exe"; WorkingDir: "{app}"; IconFilename: "{app}\assets\mea-sakuna.ico"; Tasks: desktopicon
 [Run]
-Filename: "{app}\WzdCaptions.exe"; Description: "打开多源字幕助手"; Flags: nowait postinstall skipifsilent unchecked
+Filename: "{app}\WzdCaptions.exe"; Description: "打开多源字幕时间轴助手"; Flags: nowait postinstall skipifsilent unchecked

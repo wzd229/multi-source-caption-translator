@@ -35,3 +35,11 @@ token
 *.user
 *.suo
 *.pdb
+
+timeline-preferences.json
+local-model.json
+standalone/models/
+standalone/Timeline/*
+!standalone/Timeline/程序/
+standalone/Timeline/程序/*
+!standalone/Timeline/程序/*.py

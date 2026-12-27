@@ -17,6 +17,7 @@ public sealed partial class MainWindow : Window
     readonly string root=AppContext.BaseDirectory;
     readonly HttpClient http=new() { BaseAddress=new Uri("http://127.0.0.1:18766"),Timeout=TimeSpan.FromMinutes(5) };
     readonly TextBlock status=new() { Text="正在启动本地识别…",FontSize=14,TextWrapping=TextWrapping.Wrap };
+    readonly TextBlock translationHealth=new(){FontSize=12,LineHeight=16,MaxHeight=48,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=new SolidColorBrush(Color.FromRgb(255,195,127)),TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,0),Visibility=Visibility.Collapsed};
     readonly StackPanel tasks=new();
     readonly TextBlock resources=new() { FontSize=12,Foreground=Brushes.SlateGray,Margin=new Thickness(0,6,0,0) };
     readonly Dictionary<string,Tile> tiles=new();
@@ -30,7 +31,7 @@ public sealed partial class MainWindow : Window
     static readonly Brush Ink=new SolidColorBrush(Color.FromRgb(236,242,249));
     public MainWindow()
     {
-        Title="多源字幕助手";Width=1100;Height=760;MinWidth=920;MinHeight=600;FontFamily=new FontFamily("Microsoft YaHei UI");Background=new SolidColorBrush(Color.FromRgb(24,34,49));Foreground=Ink;
+        Title="多源字幕时间轴助手";Width=1100;Height=760;MinWidth=920;MinHeight=600;FontFamily=new FontFamily("Microsoft YaHei UI");Background=new SolidColorBrush(Color.FromRgb(24,34,49));Foreground=Ink;
         var outer=new DockPanel { Margin=new Thickness(28) };
         var header=new StackPanel();DockPanel.SetDock(header,Dock.Top);
         
@@ -65,7 +66,7 @@ public sealed partial class MainWindow : Window
         Closed+=(_,_)=>{
             closing=true;timer.Stop();uiSaveTimer.Stop();
             try{ui.Save();}catch{}
-            try{if(service is {HasExited:false })service.Kill(true);}catch{}
+            try{if(service is {HasExited:false }){service.Kill(true);service.WaitForExit(2000);}}catch{}
             foreach(var window in separate.Values.ToArray())try{window.Close();}catch{}
             try{combined?.Close();}catch{}
             http.Dispose();
@@ -88,9 +89,32 @@ public sealed partial class MainWindow : Window
         foreach(var p in Process.GetProcesses())try{if(p.Id!=Environment.ProcessId && p.MainWindowHandle!=IntPtr.Zero)entries.Add(new Proc(p.Id,$"{p.ProcessName} — {p.MainWindowTitle}（{p.Id}）"));}catch{}finally{p.Dispose();}
         processes.ItemsSource=entries.OrderBy(p=>p.Label).ToList();if(entries.Count>0)processes.SelectedIndex=0;
     }
+    Button stopModels=null!,startModels=null!;
+    bool switchingModels,startingService;
+    async Task SwitchModels(bool restart)
+    {
+        if(switchingModels||startingService)return;
+        switchingModels=true;
+        try{
+            if(service is null || service.HasExited){
+                if(!restart){status.Text="识别服务未运行。";return;}
+                ready=false;timer.Stop();await StartService();
+                if(!ready)return;
+            }
+            if(!ready){status.Text="服务尚未就绪。";return;}
+            status.Text=restart?"正在重启识别模型…":"正在停止识别和翻译，释放显存…";
+            using var response=await Request(HttpMethod.Post,"/models",JsonContent.Create(new{action=restart?"restart":"stop"}));
+            startModels.Content="启动模型";
+            if(!response.IsSuccessStatusCode)throw new Exception(await response.Content.ReadAsStringAsync());
+            startModels.Content=restart?"重启模型":"启动模型";
+            status.Text=restart?"本地识别已启动，翻译按需加载。":"本地模型已关闭，暂停处理新语音。点击「启动模型」恢复。";
+            _=QueryGpu();
+        }finally{switchingModels=false;}
+    }
     async Task StartService()
     {
         try {
+            startingService=true;
             var config=await ReleaseSetup.LoadOrConfigureAsync(this,root);
             if(config==null){status.Text="尚未设置本地识别环境，可在“关于”中打开识别环境设置。";return;}
             Directory.CreateDirectory(config["dataDir"]);Directory.CreateDirectory(config["logDir"]);
@@ -110,9 +134,10 @@ public sealed partial class MainWindow : Window
             }
             if(!ready)throw new Exception("识别服务启动超时，请检查模型和识别环境后重新打开软件");
             foreach(var button in sourceButtons)button.IsEnabled=true;
-            await LoadTranslation();status.Text="本地识别已就绪。在线翻译会发送识别文本，可在“翻译设置”中改为已有本地接口。";
+            await LoadTranslation();status.Text="识别服务已就绪，首次收到语音时加载模型。";
             timer.Start();await Poll();
         }catch(Exception e){status.Text=e.Message;}
+        finally{startingService=false;}
     }
     async Task<HttpResponseMessage> Request(HttpMethod method,string path,HttpContent? content=null)
     {
@@ -172,7 +197,7 @@ public sealed partial class MainWindow : Window
     {
         if(polling||closing)return;polling=true;
         try{
-            snapshots=await ReadTaskSnapshots();ObserveWindowSources();
+            snapshots=await ReadTaskSnapshots();ObserveWindowSources();RefreshTranslationHealth();
             await UpdateCaptionCaches();
             if(historyPageActive&&(DateTime.UtcNow-historyChecked).TotalSeconds>3)await LoadHistorySessions();
             if(closing)return;
@@ -193,6 +218,27 @@ public sealed partial class MainWindow : Window
             await UpdateResourceStatus();await RefreshBrowser();
         }catch(Exception e){if(!closing)status.Text="识别连接中断："+e.Message;}finally{polling=false;}
     }
+    internal static string TranslationProblem(JsonElement task){
+        static string RowError(JsonElement row)=>row.ValueKind==JsonValueKind.Object&&row.TryGetProperty("translation_error",out var error)?error.GetString()??"":"";
+        var taskError=task.TryGetProperty("error",out var error)?error.GetString()??"":"";
+        if(taskError.StartsWith("翻译",StringComparison.Ordinal))return taskError;
+        if(task.TryGetProperty("active",out var active)){var current=RowError(active);if(current.Length>0)return current;}
+        if(task.TryGetProperty("history",out var history)&&history.ValueKind==JsonValueKind.Array&&history.GetArrayLength()>0)return RowError(history[history.GetArrayLength()-1]);
+        return "";
+    }
+    internal static string TranslationProblemLabel(string error){
+        if(error.Length==0)return "";
+        if(error.Contains("429",StringComparison.OrdinalIgnoreCase)||error.Contains("Too Many Requests",StringComparison.OrdinalIgnoreCase)||error.Contains("限流",StringComparison.Ordinal))return "翻译服务限流（429），当前保留原文；可稍后重试或在“翻译设置”切换渠道。";
+        var message=error.StartsWith("翻译",StringComparison.Ordinal)?error:"翻译暂不可用："+error;message=message.Replace('\r',' ').Replace('\n',' ');return message.Length>180?message[..180]+"…":message;
+    }
+    void RefreshTranslationHealth(){
+        var failures=snapshots.Where(task=>task.TryGetProperty("connected",out var connected)&&connected.GetBoolean()&&!(task.TryGetProperty("paused",out var paused)&&paused.GetBoolean())&&!(task.TryGetProperty("stopped",out var stopped)&&stopped.GetBoolean())).Select(task=>(Task:task,Error:TranslationProblem(task))).Where(value=>value.Error.Length>0).ToArray();
+        var message=failures.Length==0?"":$"{failures.Length} 路音源翻译暂不可用。"+TranslationProblemLabel(failures[0].Error);
+        if(translationHealth.Text!=message)translationHealth.Text=message;
+        var visible=message.Length>0?Visibility.Visible:Visibility.Collapsed;if(translationHealth.Visibility!=visible)translationHealth.Visibility=visible;
+        var hint=failures.Length==0?null:string.Join("\n",failures.Select(value=>(value.Task.TryGetProperty("name",out var name)?name.GetString():"音源")+"："+value.Error));
+        if(!Equals(translationHealth.ToolTip,hint))translationHealth.ToolTip=hint;
+    }
     sealed class Tile
     {
         static readonly Style MenuStyle=(Style)System.Windows.Markup.XamlReader.Parse("""
@@ -203,6 +249,7 @@ public sealed partial class MainWindow : Window
         readonly TextBlock detail=new(){Foreground=Brushes.SlateGray,FontSize=11,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,5,0,0),Visibility=Visibility.Collapsed};
         readonly TextBlock text=new(){TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,4,0,0)};
         readonly TextBlock translated=new(){TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,2,0,0)};
+        readonly TextBlock translationWarning=new(){FontSize=12,LineHeight=16,MaxHeight=32,TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,Foreground=new SolidColorBrush(Color.FromRgb(255,195,127)),Margin=new Thickness(0,4,0,0),Visibility=Visibility.Collapsed};
         readonly Button pause,expand;readonly ContextMenu moreMenu;bool paused,expanded;string appliedStyle="";internal int TextAssignments;JsonElement snapshot;
         public Border Container {get;}
         public Tile(MainWindow owner,string id)
@@ -223,7 +270,7 @@ public sealed partial class MainWindow : Window
             menu.Items.Add(new Separator());
             MenuAction("移除音源（保留历史）",async()=>{if(owner.live.Remove(id,out var source))source.Dispose();using(var stop=await owner.Request(HttpMethod.Post,$"/tasks/{id}/control",JsonContent.Create(new{stop=true})))stop.EnsureSuccessStatusCode();await Task.Delay(150);using var response=await owner.Request(HttpMethod.Delete,$"/tasks/{id}");response.EnsureSuccessStatusCode();await owner.Poll();});
             more.ContextMenu=menu;more.Click+=(_,_)=>{menu.PlacementTarget=more;menu.IsOpen=true;};
-            box.Children.Add(header);box.Children.Add(text);box.Children.Add(translated);box.Children.Add(detail);
+            box.Children.Add(header);box.Children.Add(text);box.Children.Add(translated);box.Children.Add(translationWarning);box.Children.Add(detail);
             Container=new Border{Background=new SolidColorBrush(Color.FromRgb(32,45,63)),Padding=new Thickness(12,8,12,8),Margin=new Thickness(0,0,0,8),BorderBrush=Brushes.LightSteelBlue,BorderThickness=new Thickness(2,0,0,0),Child=box};
             ApplyPanelPreferences();
         }
@@ -246,7 +293,8 @@ public sealed partial class MainWindow : Window
             var rows=task.GetProperty("history").EnumerateArray().ToArray();snapshot=task;var style=owner.SourceStyle(id);var caption=owner.CaptionFor(task,style);
             SetText(text,string.IsNullOrEmpty(caption.Original)?(paused?"已暂停":"等待语音…"):caption.Original);SetText(translated,caption.Translated);ApplyPanelPreferences();
             var error=task.GetProperty("error").GetString();
-            SetText(detail,!string.IsNullOrEmpty(error)?"识别错误："+error:source?.Error!=null?"音源错误："+source.Error:$"排队 {task.GetProperty("queue")} · 翻译排队 {(task.TryGetProperty("translation_queue",out var tq)?tq.ToString():"0")} · 积压丢块 {task.GetProperty("dropped")}"+(source!=null?$" · 收音 {source.AudioBytes/32000.0:F1} 秒":"")+(rows.Length>0?$" · 最近处理 {rows[^1].GetProperty("latency_ms")} 毫秒":""));
+            var translationError=TranslationProblem(task);SetText(translationWarning,TranslationProblemLabel(translationError));var warningVisible=translationError.Length>0?Visibility.Visible:Visibility.Collapsed;if(translationWarning.Visibility!=warningVisible)translationWarning.Visibility=warningVisible;if(!Equals(translationWarning.ToolTip,translationError))translationWarning.ToolTip=translationError;
+            SetText(detail,!string.IsNullOrEmpty(error)&&!error.StartsWith("翻译",StringComparison.Ordinal)?"识别错误："+error:source?.Error!=null?"音源错误："+source.Error:$"排队 {task.GetProperty("queue")} · 翻译排队 {(task.TryGetProperty("translation_queue",out var tq)?tq.ToString():"0")} · 积压丢块 {task.GetProperty("dropped")}"+(source!=null?$" · 收音 {source.AudioBytes/32000.0:F1} 秒":"")+(rows.Length>0?$" · 最近处理 {rows[^1].GetProperty("latency_ms")} 毫秒":""));
             var tooltip=title.Text+"\n"+detail.Text;if(!Equals(title.ToolTip,tooltip))title.ToolTip=tooltip;
         }
         public void Close(){moreMenu.IsOpen=false;}

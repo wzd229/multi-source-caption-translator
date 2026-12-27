@@ -8,6 +8,7 @@ from collections import deque
 from pathlib import Path
 from dataclasses import dataclass, field
 from translation import Translator
+from auto_terms import Discovery
 from features import BrowserRegistry,export_rows
 from history import HistoryStore
 from history_read_performance import read_tail
@@ -61,6 +62,8 @@ class Task:
     queue_wait_ms: int = 0
     stopped: bool = False
     targets: list = field(default_factory=lambda: ['zh'])
+    auto_names: dict = field(default_factory=dict)
+    auto_seen: dict = field(default_factory=dict)
     glossary: dict = field(default_factory=dict)
     queue: asyncio.Queue = field(default_factory=lambda: asyncio.Queue(4))
     context: deque = field(default_factory=lambda: deque(maxlen=6))
@@ -80,7 +83,11 @@ class Task:
 
 class Engine:
     def __init__(self, model=None):
+        self.discovery=Discovery()
         self.model = model
+        self.speech=None
+        self.enabled=True
+        self.switch=asyncio.Lock()
         self.tasks = {}
         self.gpu = asyncio.Lock()
         self.workers = {}
@@ -151,7 +158,7 @@ class Engine:
             await finish_disk_write(self.write_persist_payload,payload)
 
     def submit(self, t, pcm):
-        if t.paused: return
+        if not self.enabled or t.paused: return
         if t.queue.full():
             t.queue.get_nowait()
             t.dropped += 1
@@ -172,17 +179,20 @@ class Engine:
                 async with self.gpu:
                     if generation!=t.generation or t.paused:continue
                     t.queue_wait_ms=round((time.monotonic()-submitted)*1000);asr_started=time.monotonic()
-                    text,language=await asyncio.get_running_loop().run_in_executor(self.executor,self.transcribe,pcm,t.language)
+                    if self.speech:text,language=await self.speech.request(pcm,t.language)
+                    else:text,language=await asyncio.get_running_loop().run_in_executor(self.executor,self.transcribe,pcm,t.language)
                 if generation!=t.generation or t.paused:continue
                 if not text or text==t.last or text in t.pending_texts:continue
                 t.last_asr_ms=round((time.monotonic()-asr_started)*1000)
                 row={'name':t.name,'asr_ms':t.last_asr_ms,'queue_wait_ms':t.queue_wait_ms,'audio_seconds':len(pcm)/32000,'task':t.id,'text':text,'translations':{},'language':language,'start':start,'end':end,'time':time.time(),'latency_ms':round((time.monotonic()-submitted)*1000),'translation_error':''}
+                self.discovery.observe(t,text,language)
                 t.active=row;t.pending_texts.add(text)
                 # Translation has its own ordered queue; network latency no longer blocks ASR.
                 if t.translations_queue.full():
                     row['translation_error']='翻译排队过长，此句保留原文'
                 await t.translations_queue.put((row,generation,submitted))
-            except Exception as exc:t.error=str(exc)
+            except Exception as exc:
+                if generation==t.generation:t.error=str(exc)
 
     async def commit_row(self,t,row,generation):
         if generation!=t.generation or t.paused:return
@@ -204,20 +214,24 @@ class Engine:
                 begun=time.monotonic()
                 try:
                     for target in ([] if row['translation_error'] else t.targets):
+                        if generation!=t.generation:break
                         def update(partial):
                             if generation==t.generation:row['translations'][target]=partial
-                        row['translations'][target]=await translator.translate(row['text'],target,list(t.context),t.glossary,update,source=row['language'])
+                        row['translations'][target]=await translator.translate(row['text'],target,list(t.context),self.discovery.glossary(t,row,target),update,source=row['language'])
                 except Exception as exc:row['translation_error']='翻译失败：'+str(exc)
                 row['translation_ms']=round((time.monotonic()-begun)*1000);row['latency_ms']=round((time.monotonic()-submitted)*1000)
                 await self.commit_row(t,row,generation)
             except Exception as exc:t.error='保存字幕失败：'+str(exc)
-            finally:t.pending_texts.discard(row['text'])
+            finally:
+                if generation==t.generation:t.pending_texts.discard(row['text'])
 
     async def close(self):
         workers=[*self.workers.values(),*self.translation_workers.values()]
         for worker in workers:worker.cancel()
         await asyncio.gather(*workers,return_exceptions=True)
         await asyncio.to_thread(self.executor.shutdown,True)
+        if self.speech:await self.speech.stop()
+        await self.discovery.reset(False,self.tasks.values())
         await translator.close()
 
 engine = Engine()
@@ -237,7 +251,7 @@ async def tasks(request):
             await engine.persist_async()
             return web.json_response({'id':t.id,'connected':t.connected,'reused':bool(t.history),'source_key':t.source_key})
         except ValueError as e: raise web.HTTPBadRequest(text=str(e))
-    return web.json_response([{'id':t.id,'name':t.name,'client_key':t.client_key,'source_kind':t.source_kind,'source_key':t.source_key,'translation_queue':t.translations_queue.qsize(),'asr_ms':t.last_asr_ms,'queue_wait_ms':t.queue_wait_ms,'embedded':t.embedded,'monitor_volume':t.monitor_volume,'targets':t.targets,'glossary':t.glossary,'active':t.active,'stopped':t.stopped,'language':t.language,'paused':t.paused,'connected':t.connected,
+    return web.json_response([{'id':t.id,'name':t.name,'client_key':t.client_key,'source_kind':t.source_kind,'source_key':t.source_key,'translation_queue':t.translations_queue.qsize(),'asr_ms':t.last_asr_ms,'queue_wait_ms':t.queue_wait_ms,'embedded':t.embedded,'monitor_volume':t.monitor_volume,'targets':t.targets,'glossary':t.glossary,'auto_names':t.auto_names,'active':t.active,'stopped':t.stopped,'language':t.language,'paused':t.paused,'connected':t.connected,
         'received_bytes':t.received_bytes,'queue':t.queue.qsize(),'dropped':t.dropped,'error':t.error,'history':t.history[-(1 if request.query.get('compact') else 20):]} for t in engine.tasks.values()])
 
 async def control(request):
@@ -276,19 +290,20 @@ async def audio(request):
     await ws.prepare(request)
     t.connected = True
     engine.connections[t.id] = ws
-    buffer = bytearray()
+    buffer = bytearray();epoch=t.generation
     try:
         async for msg in ws:
             if msg.type == WSMsgType.BINARY:
                 t.received_bytes += len(msg.data)
                 if len(msg.data) % 2: await ws.close(code=1003); break
-                if t.paused: buffer.clear(); continue
+                if epoch!=t.generation:buffer.clear();epoch=t.generation
+                if not engine.enabled or t.paused: buffer.clear(); continue
                 buffer.extend(msg.data)
                 while len(buffer) >= 192000 or (len(buffer)>=76800 and np.sqrt(np.mean((np.frombuffer(buffer[-11200:],dtype='<i2').astype(np.float32)/32768)**2))<.007):
                     engine.submit(t, bytes(buffer[:192000]))
                     del buffer[:192000]
     finally:
-        if buffer and not t.paused: engine.submit(t, bytes(buffer))
+        if buffer and epoch==t.generation and not t.paused: engine.submit(t, bytes(buffer))
         t.connected = False
         engine.connections.pop(t.id,None)
     return ws
@@ -318,6 +333,7 @@ async def delete(request):
     return web.json_response({'deleted':ident})
 
 async def import_file(request):
+    if not engine.enabled:raise web.HTTPConflict(text='请先启动模型')
     from faster_whisper.audio import decode_audio
     t = engine.tasks.get(request.match_info['id'])
     if t is None: raise web.HTTPNotFound()
@@ -444,7 +460,8 @@ async def restore(app):
             old_id=config.get('id');t=engine.create(config,persist=False)
             old=history_store.path(str(old_id))
             if old.exists():
-                t.history=[json.loads(x) for x in old.read_text(encoding='utf-8').splitlines()][-500:]
+                t.history=list(deque(history_store.all(t.id),maxlen=500))
+                t.context.clear()
                 t.context.extend(t.history[-6:])
                 if t.history:
                     t.last=t.history[-1]['text'];t.elapsed=float(t.history[-1].get('end',0));t.created=time.monotonic()-t.elapsed
@@ -476,6 +493,44 @@ async def delete_history(request):
     except FileNotFoundError:raise web.HTTPNotFound()
     except ValueError as exc:raise web.HTTPBadRequest(text=str(exc))
 
+
+async def auto_settings(request):
+    enabled=(await request.json()).get('enabled') is True
+    await engine.discovery.reset(enabled,engine.tasks.values())
+    return web.json_response({'enabled':enabled})
+
+async def models(request):
+    action=(await request.json()).get('action')
+    if action not in ('stop','restart'):raise web.HTTPBadRequest()
+    if engine.switch.locked():raise web.HTTPConflict(text='模型正在切换')
+    async with engine.switch:
+        local=translator.local_model
+        engine.enabled=False
+        local.blocked=True
+        async with engine.history_lock:
+            for t in engine.tasks.values():
+                t.generation+=1
+                t.pending_texts.clear()
+                t.active={}
+                t.error=''
+                t.last=''
+                for q in (t.queue,t.translations_queue):
+                    while not q.empty():q.get_nowait()
+        async with local.lock:
+            await asyncio.to_thread(local.stop)
+        if engine.speech:
+            async with engine.gpu:
+                await engine.speech.stop()
+                if action=='restart':
+                    engine.speech.retry=0
+                    try:await engine.speech.request()
+                    except RuntimeError as exc:raise web.HTTPServiceUnavailable(text=str(exc))
+        if action=='restart':
+            engine.enabled=True
+            local.blocked=False
+        logging.warning('Model control %s',action)
+        return web.json_response({'enabled':engine.enabled})
+
 async def diagnostics(request):
     return web.json_response({**runtime_metrics,'tasks':len(engine.tasks),'connected':sum(t.connected for t in engine.tasks.values()),'asr_queue':sum(t.queue.qsize() for t in engine.tasks.values()),'translation_queue':sum(t.translations_queue.qsize() for t in engine.tasks.values())})
 
@@ -494,6 +549,8 @@ async def cleanup(app):
 
 def app():
     a = web.Application(middlewares=[auth], client_max_size=64*1024*1024)
+    a.router.add_post('/auto-terms',auto_settings)
+    a.router.add_post('/models',models)
     a.router.add_get('/diagnostics',diagnostics)
     a.router.add_get('/tasks', tasks)
     a.router.add_post('/tasks', tasks)
@@ -527,15 +584,15 @@ if __name__ == '__main__':
     logs=Path(os.getenv('LCT_LOG_DIR',str(DATA/'logs')));logs.mkdir(parents=True,exist_ok=True)
     sys.stdout = open(logs / 'service-error.log', 'a', encoding='utf-8', buffering=1)
     sys.stderr = sys.stdout
-    logging.basicConfig(stream=sys.stdout, level=logging.WARNING)
+    logging.basicConfig(stream=sys.stdout, level=logging.WARNING,format='%(asctime)s %(levelname)s %(message)s')
     cuda_directory=os.getenv('LCT_CUDA_DLLS','')
     cuda_handle=os.add_dll_directory(cuda_directory) if os.name=='nt' and cuda_directory else None
-    from faster_whisper import WhisperModel
+    from speech_worker import Speech
     import argparse
     p = argparse.ArgumentParser()
     p.add_argument('--model', required=True, help='Existing local model directory')
     p.add_argument('--device', default='cuda', choices=['cuda','cpu'])
     args = p.parse_args()
-    engine.model = WhisperModel(args.model, device=args.device, compute_type='float16' if args.device=='cuda' else 'int8', local_files_only=True)
+    engine.speech=Speech(args.model,args.device)
     print('Local service: 127.0.0.1:'+os.getenv('LCT_PORT','18766')+'; pairing token in', TOKEN_FILE)
     web.run_app(app(), host='127.0.0.1', port=int(os.getenv('LCT_PORT','18766')))

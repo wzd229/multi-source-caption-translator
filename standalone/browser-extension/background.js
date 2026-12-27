@@ -29,7 +29,7 @@ async function handleBackgroundMessage(m){
       const active=await chrome.runtime.sendMessage({target:'offscreen',action:'status',tabId:m.tabId});
       if(active.active)return{active:true,reused:true,taskId:active.taskId||null,message:active.message||'这个网页已经在收音，继续使用原音源与历史。'};
       let response;
-      try{response=await fetch('http://127.0.0.1:18766/tasks?compact=1',{headers:{Authorization:'Bearer '+m.token},signal:AbortSignal.timeout(3000)});}catch{throw Error('无法连接桌面软件。请先打开“多源字幕助手”，等待本地识别就绪。');}
+      try{response=await fetch('http://127.0.0.1:18766/tasks?compact=1',{headers:{Authorization:'Bearer '+m.token},signal:AbortSignal.timeout(3000)});}catch{throw Error('无法连接桌面软件。请先打开“多源字幕时间轴助手”，等待本地识别就绪。');}
       if(response.status===401)throw Error('配对码不正确，请重新从软件复制。');
       if(!response.ok)throw Error('桌面软件暂时不可用：'+response.status);
       const tasks=await response.json();const duplicate=tasks.find(t=>t.source_key===m.sourceKey&&t.connected);
